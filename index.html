@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kiosk Pro Master</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --accent: #2ecc71; --overlay: rgba(15, 23, 42, 0.75); }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; }
+        
+        body {
+            font-family: 'Inter', sans-serif; margin: 0; height: 100vh; display: flex; flex-direction: column;
+            background: linear-gradient(var(--overlay), var(--overlay)), url('https://images.unsplash.com/photo-1438032005730-c779502df39b?q=80&w=2071&auto=format&fit=crop');
+            background-size: cover; background-position: center; color: white; overflow: hidden;
+        }
+
+        .marquee-container { width: 100%; background: rgba(0, 0, 0, 0.5); padding: 12px 20px; overflow: hidden; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+        .marquee-text { display: inline-block; font-weight: 800; font-size: 1.1rem; letter-spacing: 2px; text-transform: uppercase; animation: bounce-marquee 5s ease-in-out infinite alternate; }
+        @keyframes bounce-marquee { 0% { transform: translateX(0%); } 100% { transform: translateX(30%); } }
+
+        .header { padding: 20px 30px; display: flex; justify-content: flex-end; align-items: center; z-index: 10; }
+        .total-display { background: rgba(0, 0, 0, 0.7); padding: 12px 28px; border-radius: 50px; font-weight: 900; font-size: 2rem; border: 2px solid var(--accent); cursor: pointer; }
+
+        .tap-area { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; margin-top: -40px; }
+        .welcome-text { font-size: 4.5rem; font-weight: 900; margin: 0; text-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .event-label { font-size: 1.2rem; background: var(--accent); padding: 6px 24px; border-radius: 8px; font-weight: 800; text-transform: uppercase; margin: 15px 0; }
+        .circle-btn { width: 190px; height: 190px; border: 6px solid white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 4rem; font-weight: 900; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); transition: 0.1s; }
+        .feedback-active { background: var(--accent) !important; border-color: var(--accent) !important; transform: scale(1.1); }
+
+        #admin-panel { position: fixed; top: 0; right: -420px; width: 380px; height: 100%; background: #f8fafc; color: #1e293b; padding: 30px 20px; box-shadow: -10px 0 30px rgba(0,0,0,0.3); transition: 0.4s; z-index: 1000; overflow-y: auto; }
+        #admin-panel.open { right: 0; }
+        .summary-card { background: white; border-radius: 12px; padding: 15px; border: 1px solid #e2e8f0; margin-bottom: 20px; }
+        .summary-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem; font-weight: 600; }
+        .summary-row:last-child { border: none; font-size: 1rem; color: #6366f1; font-weight: 900; }
+
+        .btn-action { width: 100%; padding: 14px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; margin-top: 8px; color: white; }
+        .service-opt { padding: 10px; border: 2px solid #e2e8f0; border-radius: 10px; text-align: center; cursor: pointer; font-weight: 700; font-size: 0.8rem; }
+        .service-opt.active { border-color: #6366f1; background: #eef2ff; color: #6366f1; }
+        
+        #toast { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--accent); color: white; padding: 20px 50px; border-radius: 100px; font-weight: 900; font-size: 1.5rem; opacity: 0; transition: 0.2s; pointer-events: none; z-index: 2000; }
+        .footer { padding: 15px; text-align: center; font-size: 0.65rem; opacity: 0.6; letter-spacing: 1px; font-weight: 600; text-transform: uppercase; }
+    </style>
+</head>
+<body onclick="initAudio()">
+
+    <div class="marquee-container"><div class="marquee-text" id="moving-banner">WELCOME</div></div>
+
+    <div id="admin-panel">
+        <button onclick="toggleAdmin()" style="float:right; border:none; background:none; font-size:1.8rem; cursor:pointer;">&times;</button>
+        <h2 style="color:#6366f1; margin-top:0;">Kiosk Admin</h2>
+        
+        <div class="summary-card" id="summary-display"></div>
+
+        <div style="margin-bottom: 20px;">
+            <span style="font-size:0.7rem; font-weight:800; color:#64748b; display:block; margin-bottom:10px; text-transform:uppercase;">Service Type</span>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="service-opt" onclick="setEvent('Sunday Service')" id="opt-Sunday">Sunday</div>
+                <div class="service-opt" onclick="setEvent('Midweek Service')" id="opt-Midweek">Midweek</div>
+                <div class="service-opt" onclick="setEvent('Special Service')" id="opt-Special">Special</div>
+                <div class="service-opt" onclick="setEvent('Convention')" id="opt-Convention">Convention</div>
+            </div>
+        </div>
+
+        <div style="margin-bottom:20px;">
+            <span style="font-size:0.7rem; font-weight:800; color:#64748b; display:block; margin-bottom:10px; text-transform:uppercase;">Branding</span>
+            <input type="text" id="input-name" placeholder="Church Name" style="width:100%; padding:12px; border:1px solid #ddd; border-radius:8px; margin-bottom:8px;">
+            <input type="color" id="input-color" style="width:100%; height:45px; border:none; cursor:pointer; background:none;">
+        </div>
+
+        <button class="btn-action" style="background:#6366f1" onclick="saveSettings()">Save Changes</button>
+        <button class="btn-action" style="background:#0ea5e9" onclick="exportPDF()">Export Current List</button>
+        <button class="btn-action" style="background:#10b981" onclick="exportSummaryPDF()">Export Master Summary</button>
+        <button class="btn-action" style="background:#ef4444" onclick="resetAll()">Reset All Data</button>
+    </div>
+
+    <div class="header">
+        <div class="total-display" id="counter" onclick="checkSecretTap(event)">0</div>
+    </div>
+
+    <div class="tap-area" onclick="handleTap()">
+        <div class="welcome-text"></div>
+        <div class="event-label" id="event-display">SUNDAY SERVICE</div>
+        <div class="circle-btn" id="main-btn">+1</div>
+    </div>
+
+    <div class="footer">Developed by Bismark Adokinma • 0591710778</div>
+    <div id="toast">THANK YOU!</div>
+
+    <script>
+        let audioCtx;
+        
+        function initAudio() { 
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); 
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // --- ENHANCED HAPTIC SOUND ---
+        function playClickSound() {
+            if(!audioCtx) return;
+            const t = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator(); 
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1200, t);
+            osc.frequency.exponentialRampToValueAtTime(400, t + 0.1);
+            
+            gain.gain.setValueAtTime(0, t);
+            gain.gain.linearRampToValueAtTime(0.2, t + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(t);
+            osc.stop(t + 0.1);
+        }
+
+        let logs = JSON.parse(localStorage.getItem('churchLogs')) || [];
+        let config = JSON.parse(localStorage.getItem('kioskConfig')) || {
+            church: "SO AG CHURCH", event: "Sunday Service", color: "#2ecc71"
+        };
+        let tapCount = 0;
+
+        function applyUI() {
+            const count = logs.filter(l => l.event === config.event).length;
+            document.getElementById("counter").innerText = count;
+            document.getElementById("event-display").innerText = config.event;
+            document.getElementById("moving-banner").innerText = `WELCOME TO ${config.event} AT ${config.church}`;
+            document.body.style.setProperty('--accent', config.color);
+            document.getElementById("input-name").value = config.church;
+            document.getElementById("input-color").value = config.color;
+            updateSummaryPanel();
+        }
+
+        function updateSummaryPanel() {
+            const types = ["Sunday Service", "Midweek Service", "Special Service", "Convention"];
+            let html = "";
+            types.forEach(t => {
+                html += `<div class="summary-row"><span>${t}</span><span>${logs.filter(l => l.event === t).length}</span></div>`;
+            });
+            html += `<div class="summary-row"><span>TOTAL</span><span>${logs.length}</span></div>`;
+            document.getElementById("summary-display").innerHTML = html;
+        }
+
+        function handleTap() {
+            initAudio(); 
+            playClickSound();
+            if (navigator.vibrate) navigator.vibrate(40);
+            
+            logs.push({ date: new Date().toLocaleDateString(), time: new Date().toLocaleTimeString(), event: config.event });
+            localStorage.setItem('churchLogs', JSON.stringify(logs));
+            applyUI();
+
+            const btn = document.getElementById("main-btn");
+            const toast = document.getElementById("toast");
+            btn.classList.add("feedback-active");
+            toast.style.opacity = "1";
+            setTimeout(() => { 
+                btn.classList.remove("feedback-active"); 
+                toast.style.opacity = "0"; 
+            }, 300);
+        }
+
+        function toggleAdmin() { document.getElementById("admin-panel").classList.toggle("open"); }
+        function checkSecretTap(e) { e.stopPropagation(); tapCount++; if(tapCount >= 3) { toggleAdmin(); tapCount = 0; } setTimeout(() => tapCount = 0, 1000); }
+
+        function saveSettings() {
+            config.church = document.getElementById("input-name").value;
+            config.color = document.getElementById("input-color").value;
+            localStorage.setItem('kioskConfig', JSON.stringify(config));
+            applyUI(); toggleAdmin();
+        }
+
+        function setEvent(type) { config.event = type; applyUI(); localStorage.setItem('kioskConfig', JSON.stringify(config)); }
+
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+        function exportPDF() {
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            const now = new Date();
+            const total = logs.filter(l => l.event === config.event).length;
+            doc.setFontSize(22); doc.text(config.church, 105, 40, { align: "center" });
+            doc.autoTable({
+                startY: 65, head: [['DATE', 'MONTH', 'TIME', 'SERVICE TYPE', 'TOTAL']],
+                body: [[now.toLocaleDateString(), monthNames[now.getMonth()], now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}), config.event, total.toString()]],
+                theme: 'grid', headStyles: { fillColor: [46, 204, 113] }, styles: { halign: 'center' }
+            });
+            doc.save(`${config.event}_Summary.pdf`);
+        }
+
+        function exportSummaryPDF() {
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            const now = new Date();
+            const types = ["Sunday Service", "Midweek Service", "Special Service", "Convention"];
+            doc.setFontSize(20); doc.text(`${config.church} - MASTER REPORT`, 105, 40, { align: "center" });
+            const summaryData = types.map(t => [now.toLocaleDateString(), monthNames[now.getMonth()], t, logs.filter(l => l.event === t).length]);
+            summaryData.push([{ content: 'GRAND TOTAL', styles: { fontStyle: 'bold' } }, '', '', logs.length]);
+            doc.autoTable({
+                startY: 60, head: [['DATE', 'MONTH', 'SERVICE TYPE', 'TOTAL']],
+                body: summaryData, theme: 'striped', headStyles: { fillColor: [44, 62, 80] }, styles: { halign: 'center' }
+            });
+            doc.save(`Master_Report.pdf`);
+        }
+
+        function resetAll() { if(confirm("Clear all data?")) { logs = []; localStorage.removeItem('churchLogs'); applyUI(); toggleAdmin(); } }
+        applyUI();
+    </script>
+</body>
+</html>
